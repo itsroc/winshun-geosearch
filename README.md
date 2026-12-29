@@ -51,8 +51,11 @@
 
 ## 权限与数据
 
-- 清单声明 `permissions: ["processes"]`：唯一用途是启动 `ogrinfo.exe` 子进程读容器目录。
-  插件本身不做任何写源数据的操作；Win顺 的普通沙箱下该声明属于告知性质。
+- `files:read`（读文件）：只读扫描设置里「索引目录」下的 GIS 资产。默认索引目录是 `%USERPROFILE%\Desktop`，
+  可在设置里改成一个或多个目录；读取范围仅限这些目录内的 gdb / mdb / shp、工程与影像文件。
+  扫描时跳过目录联接（junction）、文件符号链接和「排除的目录」，不跟随到联接或链接指向的其他位置。
+- `processes`（启动进程）：唯一用途是启动 `ogrinfo.exe` 子进程，以只读方式列出 gdb / mdb 里的图层名。
+  插件本身不做任何写源数据的操作；Win顺 的普通沙箱下这些声明属于告知性质。
 - 插件的全部运行数据在
   `%LOCALAPPDATA%\WinShun\plugins\sjzplaning.geosearch.data`：
   `index.tsv`（索引）、`meta.json`（构建信息与错误样本）、`containers.tsv`（容器缓存）、

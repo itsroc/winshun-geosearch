@@ -159,7 +159,11 @@ function Get-DirSize([string]$path) {
     $sum = [long]0
     try {
         foreach ($f in [IO.Directory]::GetFiles($path)) {
-            try { $sum += (New-Object IO.FileInfo($f)).Length } catch { }
+            try {
+                $fi = New-Object IO.FileInfo($f)
+                if (Test-Reparse $fi) { continue }
+                $sum += $fi.Length
+            } catch { }
         }
     } catch { }
     return $sum
@@ -176,6 +180,10 @@ $projectExt = @('.mxd', '.aprx', '.qgz', '.qgs', '.lyr', '.lyrx', '.qml', '.mpk'
 $rasterExt = @('.tif', '.tiff', '.img', '.dem', '.vrt', '.kmz', '.kml', '.mrf')
 $started = Get-Date
 $cntS = 0; $cntP = 0; $cntR = 0
+
+function Test-Reparse([IO.FileSystemInfo]$info) {
+    return (($info.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)
+}
 
 function Test-Excluded([string]$path) {
     $leaf = [IO.Path]::GetFileName($path).ToLowerInvariant()
@@ -208,6 +216,7 @@ while ($stack.Count -gt 0) {
     if (-not $di.Exists) {
         $fi2 = New-Object IO.FileInfo($dir)
         if ($fi2.Exists) {
+            if ((Test-Reparse $fi2) -or (Test-Excluded $fi2.FullName)) { continue }
             $ext0 = $fi2.Extension.ToLowerInvariant()
             if ($ext0 -eq '.mdb') {
                 [void]$containers.Add(@{ path = $fi2.FullName; name = $fi2.Name; ticks = $fi2.LastWriteTimeUtc.Ticks; size = $fi2.Length })
@@ -219,7 +228,7 @@ while ($stack.Count -gt 0) {
         }
         continue
     }
-    if (($di.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+    if (Test-Reparse $di) { continue }
     if (Test-Excluded $di.FullName) { continue }
 
     if ($di.Name.EndsWith('.gdb', [StringComparison]::OrdinalIgnoreCase)) {
@@ -232,9 +241,13 @@ while ($stack.Count -gt 0) {
     try { $files = [IO.Directory]::GetFiles($di.FullName) } catch { }
 
     foreach ($sub in $subs) {
-        if ($sub.EndsWith('.gdb', [StringComparison]::OrdinalIgnoreCase)) {
-            $gi = New-Object IO.DirectoryInfo($sub)
-            if ($gi.Exists) { [void]$containers.Add(@{ path = $gi.FullName; name = $gi.Name; ticks = $gi.LastWriteTimeUtc.Ticks; size = (Get-DirSize $gi.FullName) }) }
+        $si = New-Object IO.DirectoryInfo($sub)
+        if (-not $si.Exists) { continue }
+        # 与出栈目录走同一套检查：跳过目录联接/符号链接与排除目录，避免读到联接目标或排除库
+        if (Test-Reparse $si) { continue }
+        if (Test-Excluded $si.FullName) { continue }
+        if ($si.Name.EndsWith('.gdb', [StringComparison]::OrdinalIgnoreCase)) {
+            [void]$containers.Add(@{ path = $si.FullName; name = $si.Name; ticks = $si.LastWriteTimeUtc.Ticks; size = (Get-DirSize $si.FullName) })
             continue
         }
         [void]$stack.Push($sub)
@@ -243,6 +256,9 @@ while ($stack.Count -gt 0) {
     foreach ($f in $files) {
         if ($assets.Count -ge $maxItems) { $script:truncated = $true; break }
         $fi = New-Object IO.FileInfo($f)
+        if (-not $fi.Exists) { continue }
+        # 文件符号链接不跟随到目标：读头/取大小前先跳过
+        if (Test-Reparse $fi) { continue }
         $ext = $fi.Extension.ToLowerInvariant()
         if ($ext -eq '.mdb') {
             [void]$containers.Add(@{ path = $f; name = $fi.Name; ticks = $fi.LastWriteTimeUtc.Ticks; size = $fi.Length })
@@ -381,6 +397,7 @@ $counts = [ordered]@{ v = $layerRows.Count; c = $containerRows.Count; s = $cntS;
 $meta = [ordered]@{
     when        = (Get-Date).ToString('s')
     roots       = @($cfg.roots)
+    exclude     = @($cfg.exclude)
     ogrinfo     = $ogr
     counts      = $counts
     total       = $total

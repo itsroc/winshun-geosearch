@@ -267,7 +267,8 @@ function Start-Build($settings, [bool]$clearCache) {
 }
 
 function Get-SettingsSignature($settings) {
-    return (@((Get-Roots $settings) -join '|'), [string](Get-Setting $settings 'maxItems' 20000),
+    return (@((Get-Roots $settings) -join '|'), @(Get-Excludes $settings) -join '|',
+        [string](Get-Setting $settings 'maxItems' 20000),
         [string](Get-Setting $settings 'includeProjects' $true), [string](Get-Setting $settings 'ogrinfo' '')) -join '~'
 }
 
@@ -592,7 +593,7 @@ $onQuery = {
         $sig = Get-SettingsSignature $settings
         $metaSig = ''
         if ($script:IdxMeta) {
-            $metaSig = (@($script:IdxMeta.roots) -join '|') + '~' + [string](Get-Setting $settings 'maxItems' 20000) + '~' + [string](Get-Setting $settings 'includeProjects' $true) + '~' + [string](Get-Setting $settings 'ogrinfo' '')
+            $metaSig = (@($script:IdxMeta.roots) -join '|') + '~' + (@($script:IdxMeta.exclude) -join '|') + '~' + [string](Get-Setting $settings 'maxItems' 20000) + '~' + [string](Get-Setting $settings 'includeProjects' $true) + '~' + [string](Get-Setting $settings 'ogrinfo' '')
         }
         $old = $false
         if ($script:IdxMeta) {
@@ -615,7 +616,8 @@ $onQuery = {
         }
     }
 
-    if (Test-BuildRunning) {
+    $building = Test-BuildRunning
+    if ($building) {
         $prog = Get-ProgressInfo
         if ($prog -and $prog.total -gt 0) {
             Send-Status (LF 'statusBuild' @($prog.scanned, $prog.total)) ([double]$prog.scanned / [double]$prog.total) 'busy' $null
@@ -632,7 +634,12 @@ $onQuery = {
         }
         if (-not $sub -and @($roots).Count -gt 0) { $sub = (@($roots)[0]) }
         if ($script:BuildError) { $sub = $script:BuildError }
-        return @((New-WinShunItem -Id 'info:emptyIndex' -Title (L 'building') -Subtitle $sub -Score 95 -Invalid)) 
+        $buildItem = (New-WinShunItem -Id 'info:emptyIndex' -Title (L 'building') -Subtitle $sub -Score 95 -Invalid)
+        if ($building) {
+            # 构建仍在进行：持续返回 rerun，让宿主定时刷新；完成或失败后 $building 为假，不再续刷
+            return @{ items = @($buildItem); rerun = 2 }
+        }
+        return @($buildItem)
     }
 
     $parsed = Parse-Query $text $settings $keyword
@@ -640,7 +647,9 @@ $onQuery = {
     if ($q.limit -gt 0 -and $q.limit -lt $limit) { $limit = [int]$q.limit }
 
     if ($parsed.Tokens.Count -eq 0 -and -not $parsed.Geom -and $parsed.Kind -eq 'all') {
-        return @{ items = @(Get-DashboardItems $parsed $keyword); cache = 15 }
+        $res = @{ items = @(Get-DashboardItems $parsed $keyword); cache = 15 }
+        if ($building) { $res.rerun = 2 }
+        return $res
     }
 
     $items = @()
@@ -653,9 +662,12 @@ $onQuery = {
             (New-WinShunItem -Id 'info:none' -Title ((L 'none') + '「' + $what + '」') -Subtitle (L 'noneSub') -Score 80 -Invalid),
             @{ id = 'info:all'; title = (L 'allSub'); subtitle = ''; score = 60; setQuery = ($keyword + ' ') }
         )
+        if ($building) { return @{ items = $rows; rerun = 2 } }
         return $rows
     }
-    return @{ items = $items; cache = 15 }
+    $res = @{ items = $items; cache = 15 }
+    if ($building) { $res.rerun = 2 }
+    return $res
 }
 
 $onDetails = {

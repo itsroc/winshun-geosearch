@@ -3,7 +3,7 @@
   "manifest": 1,
   "id": "sjzplaning.geosearch",
   "name": {"zh": "GIS 资产检索", "en": "GIS Assets"},
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": {
     "zh": "在 Win顺 搜索框里直接检索本地 gdb / mdb / shp 里的图层、工程与影像",
     "en": "Search layers, projects and rasters inside local gdb / mdb / shp from the Win顺 search box"
@@ -22,7 +22,7 @@
   },
   "permissions": [
     "processes",
-    { "files:read": ["插件设置里填写的索引目录 / folders listed in the plugin settings"] }
+    { "files:read": ["插件设置里填写的索引目录（默认 %USERPROFILE%\\Desktop）/ index folders from settings (default %USERPROFILE%\\Desktop)"] }
   ],
   "commands": [
     {
