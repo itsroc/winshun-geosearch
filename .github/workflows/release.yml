@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           tag="v$VERSION"
           if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --verify-tag --title "$NAME $VERSION" \
+            gh release create "$tag" --title "$NAME $VERSION" \
               --notes "Win顺 设置 → 插件 → 从压缩包安装，选 $FILE。"
           fi
           if gh release download "$tag" -p "$FILE" -D existing 2> /dev/null; then
