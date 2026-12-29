@@ -1,0 +1,100 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LingCore/WinShun-plugins/main/schema/plugin.schema.json",
+  "manifest": 1,
+  "id": "sjzplaning.geosearch",
+  "name": {"zh": "GIS 资产检索", "en": "GIS Assets"},
+  "version": "1.0.0",
+  "description": {
+    "zh": "在 Win顺 搜索框里直接检索本地 gdb / mdb / shp 里的图层、工程与影像",
+    "en": "Search layers, projects and rasters inside local gdb / mdb / shp from the Win顺 search box"
+  },
+  "author": "sjzplaning",
+  "license": "MIT",
+  "minWinShun": "0.46.0",
+  "runtime": {
+    "mode": "resident",
+    "program": "powershell",
+    "script": "main.ps1",
+    "start": "eager",
+    "timeoutMs": 2000,
+    "debounceMs": 120,
+    "memoryMB": 1024
+  },
+  "permissions": [
+    "processes",
+    { "files:read": ["插件设置里填写的索引目录 / folders listed in the plugin settings"] }
+  ],
+  "commands": [
+    {
+      "id": "gis",
+      "keyword": ["gis", "gdb", "shp"],
+      "title": {"zh": "GIS 资产检索", "en": "GIS assets"},
+      "description": {
+        "zh": "按名字、数据集和路径找 gdb / mdb / shp 里的图层，也能找工程与影像",
+        "en": "Find layers inside gdb / mdb / shp by name, dataset or path, plus projects and rasters"
+      },
+      "hint": {"zh": "图斑 / 面 开发边界 / 容器", "en": "parcels / polygon boundary / containers"},
+      "actions": [
+        {"id": "open", "title": {"zh": "打开", "en": "Open"}, "key": "Enter"},
+        {"id": "copyPath", "title": {"zh": "复制路径", "en": "Copy path"}, "key": "Ctrl+Enter"},
+        {"id": "openFolder", "title": {"zh": "打开所在文件夹", "en": "Open folder"}, "key": "Shift+Enter"}
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "roots",
+      "type": "text",
+      "multiline": true,
+      "title": {"zh": "索引目录", "en": "Index folders"},
+      "hint": {"zh": "每行一个目录，例如 D:\\数据\\2026", "en": "One folder per line"},
+      "default": "%USERPROFILE%\\Desktop"
+    },
+    {
+      "key": "includeProjects",
+      "type": "bool",
+      "title": {"zh": "同时检索工程与影像", "en": "Include projects and rasters"},
+      "hint": {"zh": "mxd / aprx / qgz / lyr / tif / img 等", "en": "mxd / aprx / qgz / lyr / tif / img …"},
+      "default": true
+    },
+    {
+      "key": "maxItems",
+      "type": "number",
+      "title": {"zh": "最多索引条目", "en": "Max indexed entries"},
+      "default": 20000,
+      "min": 1000,
+      "max": 200000,
+      "step": 1000,
+      "unit": {"zh": "条", "en": "rows"}
+    },
+    {
+      "key": "exclude",
+      "type": "text",
+      "multiline": true,
+      "title": {"zh": "排除的目录", "en": "Excluded folders"},
+      "hint": {"zh": "目录名或路径片段，每行一个", "en": "Folder name or path fragment, one per line"},
+      "default": "Windows\nProgram Files\nProgram Files (x86)\nProgramData"
+    },
+    {
+      "key": "ogrinfo",
+      "type": "text",
+      "title": {"zh": "ogrinfo 路径", "en": "ogrinfo path"},
+      "hint": {"zh": "留空自动查找 QGIS / OSGeo4W 的 ogrinfo.exe", "en": "Empty = find ogrinfo.exe automatically"},
+      "default": ""
+    },
+    {
+      "key": "synonyms",
+      "type": "text",
+      "multiline": true,
+      "title": {"zh": "同义词", "en": "Synonyms"},
+      "hint": {"zh": "词=别名1,别名2，每行一条（如 图斑=DLTB）", "en": "word=alias1,alias2, one per line"},
+      "default": ""
+    },
+    {
+      "key": "autoRefresh",
+      "type": "bool",
+      "title": {"zh": "12 小时后自动更新索引", "en": "Refresh index after 12 hours"},
+      "default": true
+    }
+  ]
+}
